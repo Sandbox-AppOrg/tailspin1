@@ -1,0 +1,56 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PageHero from './PageHero.astro';
+import EmptyState from './EmptyState.astro';
+import { rankGames } from '../lib/games';
+import type { Category, Game } from '../types/game';
+
+interface Props {
+    games: Game[];
+    categoryId?: number;
+}
+
+const { games, categoryId } = Astro.props;
+const categories = Array.from(
+    new Map(games.flatMap((game) => game.category ? [[game.category.id, game.category] as const] : [])).values(),
+).sort((a: Category, b: Category) => a.name < b.name ? -1 : a.name > b.name ? 1 : a.id - b.id);
+const rankedGames = rankGames(games, categoryId);
+---
+
+<Layout title="Game Leaderboard - Tailspin Toys">
+  <div class="py-8">
+    <PageHero title="Game Leaderboard" subtitle="Compare catalog games by their star ratings. Rankings reflect the catalog at build time, not live activity." />
+    <nav aria-label="Filter by genre" class="mb-8">
+      <h2 class="text-lg font-semibold text-slate-100 mb-3">Filter by genre</h2>
+      <div class="flex flex-wrap gap-2">
+        <a href="/leaderboard" data-testid="genre-all" aria-current={categoryId === undefined ? 'page' : undefined} class:list={['rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500', categoryId === undefined ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700']}>All genres</a>
+        {categories.map((category) => (
+          <a href={`/leaderboard/${category.id}`} data-testid={`genre-${category.id}`} aria-current={category.id === categoryId ? 'page' : undefined} class:list={['rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500', category.id === categoryId ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700']}>{category.name}</a>
+        ))}
+      </div>
+    </nav>
+    <p class="text-slate-300 mb-4">Games with the same rating share a rank. Unrated games appear last.</p>
+    {rankedGames.length === 0 ? (
+      <EmptyState text="No games available for this genre." />
+    ) : (
+      <div class="overflow-x-auto rounded-xl border border-slate-700">
+        <table class="w-full text-left bg-slate-800">
+          <caption class="sr-only">Games ranked by star rating</caption>
+          <thead class="bg-slate-900 text-slate-300">
+            <tr><th scope="col" class="p-4">Rank</th><th scope="col" class="p-4">Game</th><th scope="col" class="p-4">Genre</th><th scope="col" class="p-4">Star rating</th></tr>
+          </thead>
+          <tbody>
+            {rankedGames.map(({ game, rank }) => (
+              <tr class="border-t border-slate-700">
+                <td class="p-4">{rank === null ? 'Unranked' : rank}</td>
+                <td class="p-4"><a href={`/game/${game.id}`} data-testid={`leaderboard-game-${game.id}`} class="text-blue-300 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500 rounded">{game.title}</a></td>
+                <td class="p-4 text-slate-300">{game.category?.name ?? 'Unknown'}</td>
+                <td class="p-4">{game.starRating === null ? 'Unrated' : `${game.starRating} / 5`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </div>
+</Layout>

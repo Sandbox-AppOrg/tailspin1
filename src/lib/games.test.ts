@@ -6,7 +6,9 @@ import {
     getAllGames,
     getAllGameIds,
     getGameById,
+    rankGames,
 } from './games';
+import type { Game } from '../types/game';
 
 async function seedGames(db: Database, count: number): Promise<void> {
     const [category] = await db
@@ -27,6 +29,7 @@ async function seedGames(db: Database, count: number): Promise<void> {
             categoryId: category.id,
             publisherId: publisher.id,
         });
+
     }
 }
 
@@ -35,6 +38,37 @@ describe('games data-access helpers', () => {
 
     beforeEach(async () => {
         db = await createTestDatabase();
+    });
+
+    describe('rankGames', () => {
+        const game = (id: number, title: string, starRating: number | null, categoryId: number): Game => ({
+            id, title, starRating, description: '', publisher: null,
+            category: { id: categoryId, name: `Genre ${categoryId}` },
+        });
+        const games = [
+            game(1, 'Unrated', null, 1),
+            game(2, 'Zulu', 4.5, 1),
+            game(3, 'Alpha', 4.5, 2),
+            game(4, 'Beta', 3.5, 1),
+            game(5, 'Zero', 0, 1),
+            game(6, 'Other unrated', null, 2),
+        ];
+
+        it('orders by rating, shares competition ranks, and puts unrated games last', () => {
+            expect(rankGames(games).map(({ game, rank }) => [game.title, rank])).toEqual([
+                ['Alpha', 1], ['Zulu', 1], ['Beta', 3], ['Zero', 4],
+                ['Other unrated', null], ['Unrated', null],
+            ]);
+            expect(games[0].title).toBe('Unrated');
+        });
+
+        it('ranks within a genre and handles an empty selection', () => {
+            expect(rankGames(games, 1).map(({ game, rank }) => [game.title, rank])).toEqual([
+                ['Zulu', 1], ['Beta', 2], ['Zero', 3], ['Unrated', null],
+            ]);
+            expect(rankGames(games, 99)).toEqual([]);
+            expect(rankGames([])).toEqual([]);
+        });
     });
 
     it('returns all games ordered by title', async () => {
