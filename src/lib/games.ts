@@ -56,6 +56,35 @@ export async function getAllGames(db: Database): Promise<Game[]> {
     return rows.map(mapGame);
 }
 
+export interface RankedGame {
+    game: Game;
+    rank: number | null;
+}
+
+/** Rank games within the selected category, sharing positions for equal ratings. */
+export function rankGames(games: Game[], categoryId?: number): RankedGame[] {
+    const sorted = games
+        .filter((game) => categoryId === undefined || game.category?.id === categoryId)
+        .slice()
+        .sort((a, b) => {
+            if (a.starRating === null && b.starRating !== null) return 1;
+            if (a.starRating !== null && b.starRating === null) return -1;
+            if (a.starRating !== null && b.starRating !== null && a.starRating !== b.starRating) {
+                return b.starRating - a.starRating;
+            }
+            return (a.title < b.title ? -1 : a.title > b.title ? 1 : 0) || a.id - b.id;
+        });
+
+    let rank = 0;
+    let previousRating: number | null = null;
+    return sorted.map((game, index) => {
+        if (game.starRating === null) return { game, rank: null };
+        if (game.starRating !== previousRating) rank = index + 1;
+        previousRating = game.starRating;
+        return { game, rank };
+    });
+}
+
 /** All game ids ordered by title. */
 export async function getAllGameIds(db: Database): Promise<number[]> {
     const rows = await db.select({ id: games.id }).from(games).orderBy(asc(games.title));

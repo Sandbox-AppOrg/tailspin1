@@ -1,0 +1,10 @@
+---
+import Leaderboard from '../../components/Leaderboard.astro';
+import { getDatabase } from '../../lib/db';
+import { getAllGames } from '../../lib/games';
+
+export const prerender = true;
+const games = await getAllGames(getDatabase());
+---
+
+<Leaderboard {games} />

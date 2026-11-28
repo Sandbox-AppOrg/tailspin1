@@ -1,0 +1,20 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Leaderboard from '../../components/Leaderboard.astro';
+import { getDatabase } from '../../lib/db';
+import { getAllGames } from '../../lib/games';
+
+export const prerender = true;
+export const getStaticPaths = (async () => {
+    const games = await getAllGames(getDatabase());
+    const categoryIds = new Set(games.flatMap((game) => game.category ? [game.category.id] : []));
+    return Array.from(categoryIds, (categoryId) => ({
+        params: { id: String(categoryId) },
+        props: { games, categoryId },
+    }));
+}) satisfies GetStaticPaths;
+
+const { games, categoryId } = Astro.props;
+---
+
+<Leaderboard {games} {categoryId} />
